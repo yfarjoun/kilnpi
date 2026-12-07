@@ -144,7 +144,8 @@ class FiringStats(Base):
 
     @property
     def heating_rates(self) -> dict[str, float]:
-        return json.loads(self.heating_rates_json)
+        parsed: dict[str, float] = json.loads(self.heating_rates_json)
+        return parsed
 
     @heating_rates.setter
     def heating_rates(self, value: dict[str, float]) -> None:

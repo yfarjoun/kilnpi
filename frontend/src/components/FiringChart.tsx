@@ -38,23 +38,27 @@ export function FiringChart({ readings, height = 400, cutoffTimestamp }: FiringC
   // whenever the readings array is swapped (range change) or trimmed
   // (capBuffer, live append + retention). Mapping back to indices each
   // render keeps the user's zoom pointing at the same real-time window.
-  const [brushBounds, setBrushBounds] = useState<{ start?: number; end?: number }>({});
-
-  // Track whether the user has an active zoom — if they haven't touched the
-  // brush, we leave it undefined so Recharts renders the default "follow all
-  // data" view instead of pinning to a stale sub-range.
-  const userZoomed = useRef(false);
+  // `active` is folded into state so render-phase code doesn't read a ref
+  // (which the react-hooks/refs rule forbids and which was fine here only
+  // because setBrushBounds always ran alongside the ref flip).
+  const [brushBounds, setBrushBounds] = useState<{
+    start?: number;
+    end?: number;
+    active: boolean;
+  }>({ active: false });
 
   // Reset the zoom when the shape of the data changes drastically (e.g. the
   // range selector swapped in a new preload). A size change by 50% or more
-  // is a reliable signal; incremental live appends stay far below that.
+  // is a reliable signal; incremental live appends stay far below that. The
+  // previous length lives in a ref written only inside the effect — reading
+  // or writing a ref during render is what react-hooks/refs flags.
   const lastLenRef = useRef(readings.length);
   useEffect(() => {
     const prev = lastLenRef.current;
     const next = readings.length;
     if (prev > 0 && (next < prev * 0.5 || next > prev * 2)) {
-      setBrushBounds({});
-      userZoomed.current = false;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resetting dependent UI state on a detected shape change
+      setBrushBounds({ active: false });
     }
     lastLenRef.current = next;
   }, [readings.length]);
@@ -100,7 +104,7 @@ export function FiringChart({ readings, height = 400, cutoffTimestamp }: FiringC
   // Map persisted ts bounds → current indices. Clamp to the array edges so
   // a shrunk buffer can't leave the brush pointing past the end.
   const { startIndex, endIndex } = useMemo(() => {
-    if (!userZoomed.current || data.length === 0) return { startIndex: undefined, endIndex: undefined };
+    if (!brushBounds.active || data.length === 0) return { startIndex: undefined, endIndex: undefined };
     const findIndex = (ts: number | undefined, fallback: number) => {
       if (ts === undefined) return fallback;
       // Binary search since data is time-ordered.
@@ -121,10 +125,10 @@ export function FiringChart({ readings, height = 400, cutoffTimestamp }: FiringC
 
   const onBrushChange = (range: { startIndex?: number; endIndex?: number }) => {
     if (range.startIndex === undefined || range.endIndex === undefined) return;
-    userZoomed.current = true;
     setBrushBounds({
       start: data[range.startIndex]?.ts,
       end: data[range.endIndex]?.ts,
+      active: true,
     });
   };
 

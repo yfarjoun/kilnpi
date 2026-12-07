@@ -5,10 +5,19 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Protocol
 
 import minimalmodbus  # type: ignore[import-untyped]
 
 from backend.modbus.pzem import PzemReading
+
+
+class PzemLike(Protocol):
+    """Any reader that produces a PzemReading. `reconnect` is probed with
+    hasattr at the call site because the mock doesn't have it."""
+
+    def read(self) -> PzemReading: ...
+
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +86,7 @@ class PowerPoller:
 
     def __init__(
         self,
-        l1_reader,
+        l1_reader: PzemLike,
         state: PowerState,
         interval: float = 5.0,
         bus_lock: threading.Lock | None = None,
@@ -129,16 +138,16 @@ class PowerPoller:
             self._stop_event.wait(self._interval)
 
     @staticmethod
-    def _maybe_reconnect(reader, err: Exception | None) -> None:
+    def _maybe_reconnect(reader: PzemLike, err: Exception | None) -> None:
         if err is None or not _needs_reconnect(err) or not hasattr(reader, "reconnect"):
             return
         try:
-            reader.reconnect()
+            reader.reconnect()  # type: ignore[attr-defined]
         except Exception:
             logger.exception("PowerPoller reconnect failed")
 
     @staticmethod
-    def _safe_read(reader) -> tuple["PzemReading | None", "Exception | None"]:
+    def _safe_read(reader: PzemLike) -> tuple["PzemReading | None", "Exception | None"]:
         try:
             return reader.read(), None
         except Exception as e:

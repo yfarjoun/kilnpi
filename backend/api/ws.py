@@ -7,6 +7,7 @@ import logging
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from backend.services.poller import ControllerState
+from backend.services.power_poller import PowerState
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -44,7 +45,11 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         logger.info("WebSocket client disconnected (%d total)", len(_connections))
 
 
-async def broadcast_loop(state: ControllerState, power_state=None, interval: float = 2.0) -> None:
+async def broadcast_loop(
+    state: ControllerState,
+    power_state: PowerState | None = None,
+    interval: float = 2.0,
+) -> None:
     """Continuously broadcast controller state to all WebSocket clients."""
     set_state(state)
     while True:
