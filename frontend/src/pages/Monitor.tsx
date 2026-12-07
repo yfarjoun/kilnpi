@@ -67,7 +67,9 @@ export function Monitor() {
   // the user switches range. Read through a ref instead of listing it as a
   // dep.
   const retentionRef = useRef(retentionMs);
-  retentionRef.current = retentionMs;
+  useEffect(() => {
+    retentionRef.current = retentionMs;
+  }, [retentionMs]);
 
   useEffect(() => {
     try {
@@ -122,7 +124,6 @@ export function Monitor() {
 
   useEffect(() => {
     if (status && !paused) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- accumulating streaming WebSocket data
       setReadings((prev) => {
         const newReading: Reading = {
           timestamp: status.timestamp,
@@ -144,7 +145,6 @@ export function Monitor() {
 
   useEffect(() => {
     if (status && !paused && status.l1_current !== null) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- accumulating streaming WebSocket data
       setPowerData((prev) => {
         const point: PowerDataPoint = {
           time: new Date(status.timestamp).toLocaleTimeString(),

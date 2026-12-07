@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from backend.services.display import (
     create_display_and_splash,
 )
 from backend.services.poller import ControllerState, Poller
-from backend.services.power_poller import PowerPoller, PowerState
+from backend.services.power_poller import PowerPoller, PowerState, PzemLike
 from backend.services.recorder import Recorder
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -104,6 +105,8 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
     # for the whole kiln circuit (voltage taps across L1-L2, CT clamp on the
     # mains feed).
     power_state = PowerState()
+    pzem_l1: PzemLike
+    bus_lock: threading.Lock | None
     if settings.mock_mode:
         from backend.modbus.mock_pzem import MockPzemReader
 
@@ -113,7 +116,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
         from backend.modbus.pzem import PzemReader
 
         pzem_l1 = PzemReader(settings.serial_port, settings.pzem_l1_address, settings.baud_rate)
-        bus_lock = controller.bus_lock  # type: ignore[union-attr]
+        bus_lock = controller.bus_lock  # type: ignore[attr-defined]
 
     # Wire up API modules
     status.set_state(state)
