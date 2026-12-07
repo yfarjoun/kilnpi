@@ -18,6 +18,7 @@ class PzemLike(Protocol):
 
     def read(self) -> PzemReading: ...
 
+
 logger = logging.getLogger(__name__)
 
 
